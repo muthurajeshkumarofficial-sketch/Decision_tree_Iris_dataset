@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Iris Classifier — Route Console</title>
+<style>
+  :root{
+    --bg:#f5f3ee;
+    --panel:#ffffff;
+    --ink:#1f2a20;
+    --moss:#3f5c46;
+    --moss-dark:#2b4231;
+    --iris:#5b4b8a;
+    --iris-light:#efeaf9;
+    --line:#dcd6c8;
+    --amber:#b8863b;
+    --mono: "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--serif); padding:40px 20px 80px;
+  }
+  .wrap{max-width:900px; margin:0 auto;}
+  header{margin-bottom:36px; border-bottom:2px solid var(--moss); padding-bottom:20px;}
+  .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--moss); margin-bottom:8px;
+  }
+  h1{font-size:32px; margin:0 0 6px; font-weight:600;}
+  .sub{font-size:14px; color:#5a5548; max-width:520px; line-height:1.5;}
+  .base-url{
+    display:flex; align-items:center; gap:10px; margin-top:18px;
+    font-family:var(--mono); font-size:13px;
+  }
+  .base-url input{
+    flex:1; padding:8px 10px; border:1px solid var(--line); background:#fff;
+    font-family:var(--mono); font-size:13px; border-radius:3px; color:var(--ink);
+  }
+  .status-dot{width:8px; height:8px; border-radius:50%; background:#c9c2ac; flex-shrink:0;}
+  .status-dot.up{background:var(--moss);}
+  .status-dot.down{background:#a83e3e;}
+
+  .routes{display:flex; flex-direction:column; gap:18px;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:6px;
+    overflow:hidden;
+  }
+  .card-head{
+    display:flex; align-items:center; gap:12px; padding:16px 20px;
+    cursor:pointer; user-select:none;
+  }
+  .method{
+    font-family:var(--mono); font-size:11px; font-weight:700; padding:3px 8px;
+    border-radius:3px; letter-spacing:.04em;
+  }
+  .method.get{background:var(--iris-light); color:var(--iris);}
+  .method.post{background:#eef3ea; color:var(--moss-dark);}
+  .path{font-family:var(--mono); font-size:14px; font-weight:600;}
+  .desc{font-size:12px; color:#847e6e; margin-left:auto; text-align:right;}
+  .card-body{padding:0 20px 20px; border-top:1px solid var(--line); display:none;}
+  .card.open .card-body{display:block; padding-top:18px;}
+  .card.open .chevron{transform:rotate(90deg);}
+  .chevron{margin-left:4px; transition:transform .15s; font-size:12px; color:#999;}
+
+  label{font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#7a7460; display:block; margin-bottom:4px;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;}
+  .field input{
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:3px;
+    font-family:var(--mono); font-size:13px; background:#fbfaf7;
+  }
+  .field input:focus{outline:none; border-color:var(--iris);}
+
+  button.run{
+    background:var(--moss); color:#fff; border:none; padding:10px 18px;
+    font-family:var(--mono); font-size:12px; letter-spacing:.05em; text-transform:uppercase;
+    border-radius:3px; cursor:pointer;
+  }
+  button.run:hover{background:var(--moss-dark);}
+  button.run:disabled{background:#b8b6ac; cursor:wait;}
+
+  .result{margin-top:16px;}
+  .result-head{
+    display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:11px;
+    text-transform:uppercase; letter-spacing:.05em; color:#7a7460; margin-bottom:6px;
+  }
+  .badge{padding:2px 7px; border-radius:3px; font-size:11px;}
+  .badge.ok{background:#eef3ea; color:var(--moss-dark);}
+  .badge.err{background:#f7e9e9; color:#a83e3e;}
+  pre{
+    background:#1f2a20; color:#e8e6dc; padding:14px 16px; border-radius:4px;
+    font-family:var(--mono); font-size:12.5px; line-height:1.6; overflow-x:auto; margin:0;
+  }
+  .conf-bar{
+    height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:10px;
+  }
+  .conf-fill{height:100%; background:var(--iris); transition:width .4s ease;}
+  .conf-label{font-family:var(--mono); font-size:12px; margin-top:6px; color:#5a5548;}
+
+  .preset-row{display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;}
+  .preset{
+    font-family:var(--mono); font-size:11px; padding:5px 10px; border:1px solid var(--line);
+    border-radius:12px; background:#fbfaf7; cursor:pointer; color:#5a5548;
+  }
+  .preset:hover{border-color:var(--iris); color:var(--iris);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Route Console · v1.0.0</div>
+    <h1>Iris Classifier API</h1>
+    <div class="sub">A small console for exercising the three routes exposed by your FastAPI service — check readiness, inspect model metadata, and send classification requests.</div>
+    <div class="base-url">
+      <span class="status-dot" id="statusDot"></span>
+      <input id="baseUrl" value="http://localhost:1011" spellcheck="false">
+      <button class="run" id="pingBtn" style="padding:8px 14px;">Check</button>
+    </div>
+  </header>
+
+  <div class="routes">
+
+    <!-- HEALTH -->
+    <div class="card" id="card-health">
+      <div class="card-head" onclick="toggleCard('card-health')">
+        <span class="method get">GET</span>
+        <span class="path">/health</span>
+        <span class="desc">Readiness probe</span>
+        <span class="chevron">▸</span>
+      </div>
+      <div class="card-body">
+        <button class="run" onclick="callHealth(event)">Send request</button>
+        <div class="result" id="result-health"></div>
+      </div>
+    </div>
+
+    <!-- MODEL INFO -->
+    <div class="card" id="card-info">
+      <div class="card-head" onclick="toggleCard('card-info')">
+        <span class="method get">GET</span>
+        <span class="path">/model-info</span>
+        <span class="desc">Metadata & accuracy</span>
+        <span class="chevron">▸</span>
+      </div>
+      <div class="card-body">
+        <button class="run" onclick="callModelInfo(event)">Send request</button>
+        <div class="result" id="result-info"></div>
+      </div>
+    </div>
+
+    <!-- PREDICT -->
+    <div class="card open" id="card-predict">
+      <div class="card-head" onclick="toggleCard('card-predict')">
+        <span class="method post">POST</span>
+        <span class="path">/predict</span>
+        <span class="desc">Classify a flower</span>
+        <span class="chevron">▸</span>
+      </div>
+      <div class="card-body">
+        <div class="preset-row">
+          <span class="preset" onclick="loadPreset('setosa')">setosa example</span>
+          <span class="preset" onclick="loadPreset('versicolor')">versicolor example</span>
+          <span class="preset" onclick="loadPreset('virginica')">virginica example</span>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label>sepal_length (cm)</label>
+            <input id="sepal_length" type="number" step="0.1" value="5.1">
+          </div>
+          <div class="field">
+            <label>sepal_width (cm)</label>
+            <input id="sepal_width" type="number" step="0.1" value="3.5">
+          </div>
+          <div class="field">
+            <label>petal_length (cm)</label>
+            <input id="petal_length" type="number" step="0.1" value="1.4">
+          </div>
+          <div class="field">
+            <label>petal_width (cm)</label>
+            <input id="petal_width" type="number" step="0.1" value="0.2">
+          </div>
+        </div>
+        <button class="run" onclick="callPredict(event)">Send request</button>
+        <div class="result" id="result-predict"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const presets = {
+  setosa:     {sepal_length:5.1, sepal_width:3.5, petal_length:1.4, petal_width:0.2},
+  versicolor: {sepal_length:6.0, sepal_width:2.7, petal_length:4.2, petal_width:1.3},
+  virginica:  {sepal_length:6.7, sepal_width:3.0, petal_length:5.8, petal_width:2.2},
+};
+
+function baseUrl(){
+  return document.getElementById('baseUrl').value.replace(/\/$/, '');
+}
+
+function toggleCard(id){
+  document.getElementById(id).classList.toggle('open');
+}
+
+function loadPreset(name){
+  const p = presets[name];
+  for (const k in p) document.getElementById(k).value = p[k];
+}
+
+function renderResult(elId, ok, status, body, extra){
+  const el = document.getElementById(elId);
+  const badge = ok ? `<span class="badge ok">${status}</span>` : `<span class="badge err">${status}</span>`;
+  let html = `<div class="result-head">Response ${badge}</div><pre>${escapeHtml(JSON.stringify(body, null, 2))}</pre>`;
+  if (extra) html += extra;
+  el.innerHTML = html;
+}
+
+function renderError(elId, msg){
+  const el = document.getElementById(elId);
+  el.innerHTML = `<div class="result-head"><span class="badge err">network</span></div><pre>${escapeHtml(msg)}</pre>`;
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+
+async function callHealth(e){
+  const btn = e.target; btn.disabled = true;
+  try{
+    const res = await fetch(`${baseUrl()}/health`);
+    const data = await res.json();
+    renderResult('result-health', res.ok, res.status, data);
+    updateStatusDot(data.model_loaded === true);
+  }catch(err){ renderError('result-health', String(err)); updateStatusDot(false); }
+  btn.disabled = false;
+}
+
+async function callModelInfo(e){
+  const btn = e.target; btn.disabled = true;
+  try{
+    const res = await fetch(`${baseUrl()}/model-info`);
+    const data = await res.json();
+    renderResult('result-info', res.ok, res.status, data);
+  }catch(err){ renderError('result-info', String(err)); }
+  btn.disabled = false;
+}
+
+async function callPredict(e){
+  const btn = e.target; btn.disabled = true;
+  const payload = {
+    sepal_length: parseFloat(document.getElementById('sepal_length').value),
+    sepal_width: parseFloat(document.getElementById('sepal_width').value),
+    petal_length: parseFloat(document.getElementById('petal_length').value),
+    petal_width: parseFloat(document.getElementById('petal_width').value),
+  };
+  try{
+    const res = await fetch(`${baseUrl()}/predict`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    let extra = '';
+    if (res.ok && typeof data.confidence === 'number'){
+      const pct = Math.round(data.confidence * 100);
+      extra = `<div class="conf-bar"><div class="conf-fill" style="width:${pct}%"></div></div>
+               <div class="conf-label">${data.class_name} — ${pct}% confidence</div>`;
+    }
+    renderResult('result-predict', res.ok, res.status, data, extra);
+  }catch(err){ renderError('result-predict', String(err)); }
+  btn.disabled = false;
+}
+
+async function ping(){
+  try{
+    const res = await fetch(`${baseUrl()}/health`);
+    const data = await res.json();
+    updateStatusDot(res.ok && data.model_loaded === true);
+  }catch(err){ updateStatusDot(false); }
+}
+
+function updateStatusDot(up){
+  const dot = document.getElementById('statusDot');
+  dot.classList.remove('up','down');
+  dot.classList.add(up ? 'up' : 'down');
+}
+
+document.getElementById('pingBtn').addEventListener('click', ping);
+</script>
+</body>
+</html>
